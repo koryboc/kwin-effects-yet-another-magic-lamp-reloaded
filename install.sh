@@ -111,8 +111,7 @@ EOF
     dest="$HOME/.local"
     echo -e "\n${ul}${white}Installing to $dest${nc}\n"
     mkdir -p "$dest"
-    cp -rLv "$out/." "$dest/"
-    chmod -R u+w "$dest/lib" "$dest/share" 2>/dev/null || true
+    cp -rLTv --no-preserve=mode "$out" "$dest"
 
     echo -e "\n${green}${ol}$(basename "$0")${white}${ol} done!${nc}"
     echo -e "${yellow}Restart KWin:${nc} kwin_wayland --replace  (or kwin_x11 --replace)\n"
