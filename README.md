@@ -34,7 +34,7 @@ chmod +x ./install.sh
 ./install.sh
 ```
 
-Supports Arch Linux, Debian, Fedora, openSUSE Tumbleweed and NixOS (user-level install into `~/.local`), as well as most distributions based on these.
+Supports Arch Linux, Debian, Fedora, openSUSE Tumbleweed and NixOS (user-level install into the nix profile), as well as most distributions based on these.
 
 Alternatively, download `auto_install_yet-another-magic-lamp.sh` from the [latest release](https://github.com/koryboc/kwin-effects-yet-another-magic-lamp-reloaded/releases/latest) and run it — it clones the repository and runs `install.sh` for you.
 
