@@ -65,7 +65,6 @@ if [[ -f /etc/NIXOS ]] || grep -qi 'ID=nixos' /etc/os-release 2>/dev/null; then
     flake="$base/flake.nix"
     cleanup_nix() {
         rm -f "$flake" "$base/flake.lock"
-        rm -rf "$base/result"
         git -C "$base" reset -- flake.nix flake.lock &>/dev/null || true
     }
     trap cleanup_nix EXIT
@@ -106,13 +105,13 @@ if [[ -f /etc/NIXOS ]] || grep -qi 'ID=nixos' /etc/os-release 2>/dev/null; then
 EOF
 
     git -C "$base" add -N flake.nix 2>/dev/null || true
-    nix --extra-experimental-features 'nix-command flakes' \
-        build --print-build-logs "$base#default"
+    out=$(nix --extra-experimental-features 'nix-command flakes' \
+        build --no-link --print-out-paths --print-build-logs "$base#default")
 
     dest="$HOME/.local"
     echo -e "\n${ul}${white}Installing to $dest${nc}\n"
     mkdir -p "$dest"
-    cp -rL "$base/result/." "$dest/"
+    cp -rLv "$out/." "$dest/"
     chmod -R u+w "$dest/lib" "$dest/share" 2>/dev/null || true
 
     echo -e "\n${green}${ol}$(basename "$0")${white}${ol} done!${nc}"
