@@ -170,7 +170,7 @@ EOF
         -name '*yetanothermagiclamp*.so' -delete 2>/dev/null || true
 
     echo -e "\n${green}${ol}$(basename "$0")${white}${ol} done!${nc}"
-    echo -e "${yellow}Restart KWin:${nc} kwin_wayland --replace  (or log out and back in)"
+    echo -e "${yellow}Log out and back in${nc} to load the effect."
     echo -e "${yellow}Re-run this script${nc} after system updates that change KWin.\n"
     exit 0
 fi
