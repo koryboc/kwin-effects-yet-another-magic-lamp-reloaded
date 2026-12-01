@@ -13,7 +13,7 @@ jobs:
 
     steps:
       - name: Update system
-        run: apt update && apt install -y bash
+        run: apt-get update --error-on=any && apt-get install -y bash
 
       - name: Check KWin version
         shell: bash
