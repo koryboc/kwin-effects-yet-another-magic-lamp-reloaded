@@ -163,7 +163,11 @@ EOF
         if [[ -n "$old" ]]; then
             nixx profile remove "$old"
         fi
-        nixx profile install "$out"
+        if nixx profile add --help &>/dev/null; then
+            nixx profile add "$out"
+        else
+            nixx profile install "$out"
+        fi
     fi
 
     find "$HOME/.local/lib/qt-6/plugins/kwin/effects" \
