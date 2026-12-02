@@ -21,7 +21,10 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Fake NixOS marker
-        run: sudo touch /etc/NIXOS
+        run: |
+          sudo touch /etc/NIXOS
+          sudo rm -f /etc/os-release
+          printf 'NAME=NixOS\nID=nixos\nPRETTY_NAME="NixOS (CI)"\n' | sudo tee /etc/os-release
 
       - name: Run install.sh
         run: ./install.sh
