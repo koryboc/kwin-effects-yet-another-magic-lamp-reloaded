@@ -110,6 +110,12 @@ public:
     void apply(KWin::WindowQuadList& quads) const;
 
     /**
+     * Returns the area the window covers at the current moment, in global
+     * coordinates, when it is painted in a grid of @p gridResolution.
+     **/
+    QRectF bounds(int gridResolution) const;
+
+    /**
      * Returns the parameters of the model.
      **/
     Parameters parameters() const;

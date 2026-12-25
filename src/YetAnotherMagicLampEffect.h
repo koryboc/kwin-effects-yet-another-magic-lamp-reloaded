@@ -30,6 +30,8 @@
 
 struct AnimationData {
     Model model;
+    // What the window covers at the moment, in global coordinates.
+    KWin::Rect area;
     KWin::EffectWindowVisibleRef visibleRef;
 };
 
@@ -82,6 +84,10 @@ private Q_SLOTS:
 private:
     void startMinimize(KWin::EffectWindow* w);
     void startUnminimize(KWin::EffectWindow* w);
+
+    void advanceAnimations(std::chrono::milliseconds presentTime);
+    // Has the screens that show the area of an animated window paint another frame.
+    void repaint(KWin::EffectWindow* w, const KWin::Rect& area);
 
     Model::Parameters m_modelParameters;
     int m_gridResolution;
