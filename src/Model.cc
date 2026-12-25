@@ -21,6 +21,7 @@
 #include "kwincompat.h"
 
 #include <cmath>
+#include <utility>
 
 static inline std::chrono::milliseconds durationFraction(std::chrono::milliseconds duration, qreal fraction)
 {
@@ -484,6 +485,46 @@ void Model::apply(KWin::WindowQuadList& quads) const
         applySettle(quads);
         break;
     }
+}
+
+QRectF Model::bounds(int gridResolution) const
+{
+    // Every stage moves a point across the motion axis in proportion to where
+    // it was across it, so the outline is that of strips as wide as the window,
+    // cut along the motion axis exactly where the painted grid is.
+    const QRectF frame = m_window->frameGeometry();
+    const QRectF whole = QRectF(m_window->expandedGeometry()).translated(-frame.topLeft());
+    const bool vertical = m_direction == Direction::Top || m_direction == Direction::Bottom;
+    const qreal step = qMax(gridResolution, 1);
+    const qreal end = vertical ? whole.bottom() : whole.right();
+    KWin::WindowQuadList strips;
+    for (qreal from = vertical ? whole.top() : whole.left(); from < end; from += step) {
+        const qreal to = qMin(from + step, end);
+        const QRectF strip = vertical ? QRectF(QPointF(whole.left(), from), QPointF(whole.right(), to))
+                                      : QRectF(QPointF(from, whole.top()), QPointF(to, whole.bottom()));
+        KWin::WindowQuad quad;
+        quad[0] = KWin::WindowVertex(strip.topLeft(), QPointF());
+        quad[1] = KWin::WindowVertex(strip.topRight(), QPointF());
+        quad[2] = KWin::WindowVertex(strip.bottomRight(), QPointF());
+        quad[3] = KWin::WindowVertex(strip.bottomLeft(), QPointF());
+        strips.append(quad);
+    }
+    if (strips.isEmpty()) {
+        return QRectF();
+    }
+    apply(strips);
+
+    qreal left = strips.first()[0].x(), right = left;
+    qreal top = strips.first()[0].y(), bottom = top;
+    for (const KWin::WindowQuad& quad : std::as_const(strips)) {
+        for (int i = 0; i < 4; ++i) {
+            left = qMin(left, quad[i].x());
+            right = qMax(right, quad[i].x());
+            top = qMin(top, quad[i].y());
+            bottom = qMax(bottom, quad[i].y());
+        }
+    }
+    return QRectF(QPointF(left, top), QPointF(right, bottom)).translated(frame.topLeft());
 }
 
 static TransformParameters baseParameters(const Model::Parameters& p, Direction direction,

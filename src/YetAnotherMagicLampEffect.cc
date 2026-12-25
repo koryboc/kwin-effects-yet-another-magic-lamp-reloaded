@@ -26,11 +26,13 @@
 
 // kwineffects
 #include <core/renderviewport.h>
+#include <scene/windowitem.h>
 
 // Qt
 #include <QTimer>
 
 // std
+#include <algorithm>
 #include <cmath>
 
 // Returns which screen edge a dock panel is closest to.
@@ -364,15 +366,40 @@ void YetAnotherMagicLampEffect::reconfigure(ReconfigureFlags flags)
     m_gridResolution = YetAnotherMagicLampConfig::gridResolution();
 }
 
+void YetAnotherMagicLampEffect::advanceAnimations(std::chrono::milliseconds presentTime)
+{
+    for (auto it = m_animations.begin(); it != m_animations.end(); ++it) {
+        it->model.advance(presentTime);
+        QRectF area = it->model.bounds(m_gridResolution);
+        if (it->model.needsClip()) {
+            area &= it->model.clipRegion().boundingRect();
+        }
+        // (vertices are rounded to pixels as they are painted)
+        it->area = area.isEmpty() ? KWin::Rect() : KWin::Rect(area.toAlignedRect().adjusted(-2, -2, 2, 2));
+        // The area of the previous frame was added by postPaintScreen().
+        it.key()->addLayerRepaint(it->area);
+    }
+}
+
+void YetAnotherMagicLampEffect::repaint(KWin::EffectWindow* w, const KWin::Rect& area)
+{
+    const auto screens = KWin::effects->screens();
+    const bool shown = w->windowItem()->isVisible() && std::ranges::any_of(screens, [&area](const auto* screen) {
+        return area.intersects(screen->geometry());
+    });
+    if (shown) {
+        // As a repaint of the window, it also makes KWin blur anew what is above.
+        w->addLayerRepaint(area);
+    } else {
+        // No screen would paint a frame for it, but the animation has to go on.
+        KWin::effects->addRepaintFull();
+    }
+}
+
 #ifdef KWIN_PREPAINT_HAS_PRESENT_TIME
 void YetAnotherMagicLampEffect::prePaintScreen(KWin::ScreenPrePaintData& data, std::chrono::milliseconds presentTime)
 {
-    for (AnimationData& animData : m_animations) {
-        animData.model.advance(presentTime);
-    }
-
-    data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
-
+    advanceAnimations(presentTime);
     KWinCompat::prePaintScreen(KWin::effects, data, presentTime);
 }
 
@@ -387,12 +414,7 @@ void YetAnotherMagicLampEffect::prePaintWindow(KWin::RenderView* view, KWin::Eff
 void YetAnotherMagicLampEffect::prePaintScreen(KWin::ScreenPrePaintData& data)
 {
     const auto presentTime = KWinCompat::monotonicTimestamp();
-    for (AnimationData& animData : m_animations) {
-        animData.model.advance(presentTime);
-    }
-
-    data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
-
+    advanceAnimations(presentTime);
     KWinCompat::prePaintScreen(KWin::effects, data, presentTime);
 }
 
@@ -411,12 +433,14 @@ void YetAnotherMagicLampEffect::postPaintScreen()
         if (it->model.done()) {
             unredirect(it.key());
             it = m_animations.erase(it);
+            // A minimized window is hidden now and has no repaints of its own.
+            KWin::effects->addRepaintFull();
         } else {
+            repaint(it.key(), it->area);
             ++it;
         }
     }
 
-    KWin::effects->addRepaintFull();
     KWin::effects->postPaintScreen();
 }
 
@@ -432,7 +456,7 @@ YetAnotherMagicLampEffect::PaintWindowResult YetAnotherMagicLampEffect::paintWin
     if (it != m_animations.constEnd()) {
         if (it->model.needsClip()) {
             const KWin::Region clipLogical(it->model.clipRegion());
-            clip = viewport.mapToDeviceCoordinatesAligned(clipLogical);
+            clip = viewport.mapToDeviceCoordinatesAligned(clipLogical) & region;
             paintRegion = &clip;
         }
         const qreal opacity = it->model.opacity();
@@ -535,7 +559,7 @@ void YetAnotherMagicLampEffect::startMinimize(KWin::EffectWindow* w)
 
     redirect(w);
 
-    KWin::effects->addRepaintFull();
+    repaint(w, w->expandedGeometry().toAlignedRect());
 }
 
 void YetAnotherMagicLampEffect::startUnminimize(KWin::EffectWindow* w)
@@ -557,14 +581,16 @@ void YetAnotherMagicLampEffect::startUnminimize(KWin::EffectWindow* w)
 
     redirect(w);
 
-    KWin::effects->addRepaintFull();
+    repaint(w, w->expandedGeometry().toAlignedRect());
 }
 
 void YetAnotherMagicLampEffect::slotWindowDeleted(KWin::EffectWindow* w)
 {
     m_pendingMinimize.remove(w);
     m_minimizeRetries.remove(w);
-    m_animations.remove(w);
+    if (m_animations.remove(w)) {
+        KWin::effects->addRepaintFull();
+    }
 }
 
 void YetAnotherMagicLampEffect::slotActiveFullScreenEffectChanged()
@@ -572,6 +598,9 @@ void YetAnotherMagicLampEffect::slotActiveFullScreenEffectChanged()
     if (KWin::effects->activeFullScreenEffect() != nullptr) {
         m_pendingMinimize.clear();
         m_minimizeRetries.clear();
+        if (!m_animations.isEmpty()) {
+            KWin::effects->addRepaintFull();
+        }
         for (auto it = m_animations.constBegin(); it != m_animations.constEnd(); ++it) {
             unredirect(it.key());
         }
